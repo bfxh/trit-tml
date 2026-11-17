@@ -571,10 +571,19 @@ impl TritRuntime {
         let count = reader.u32()? as usize;
         // 先按声明条数预分配，但设上限：坏载荷里的 count 可能是 0xFFFF_FFFF，
         // 直接 with_capacity 会当场申请 20GB。
+        // 批量读：每条 5 字节（u32 key + u8 delta）。原来逐条 reader.u32() +
+        // reader.u8() 会做两次边界检查，20 万条就是 40 万次；这里一次取整段再按
+        // 5 字节切分，边界检查只剩一次，chunks_exact 的迭代没有额外检查。
+        let body = reader
+            .take(
+                count
+                    .checked_mul(5)
+                    .ok_or_else(|| RtError::Decode("批次长度溢出".into()))?,
+            )?;
         let mut intents = Vec::with_capacity(count.min(8192));
-        for _ in 0..count {
-            let key = reader.u32()?;
-            let delta = wire::trit_from_byte(reader.u8()?);
+        for chunk in body.chunks_exact(5) {
+            let key = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+            let delta = wire::trit_from_byte(chunk[4]);
             intents.push(Intent { txn_id, key, delta });
         }
         if intents.is_empty() {

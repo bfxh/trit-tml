@@ -158,7 +158,7 @@ impl<'a> Reader<'a> {
         Self { buf, pos: 0 }
     }
 
-    fn take(&mut self, n: usize) -> Result<&'a [u8], RtError> {
+    pub fn take(&mut self, n: usize) -> Result<&'a [u8], RtError> {
         let end = self
             .pos
             .checked_add(n)
