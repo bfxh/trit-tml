@@ -209,7 +209,7 @@ fn replay_after_rollback_matches_forward_state() {
 
 /// 通过 FFI 导出当前世界投影（解码成车道映射做语义比较；
 /// 快照字节头的 log_seq 反映当前日志位置，回滚不截断日志，故不能逐字节比）。
-unsafe fn world_bytes(handle: u64) -> std::collections::BTreeMap<u32, trit_core::value::Ternary> {
+unsafe fn world_bytes(handle: u64) -> std::collections::HashMap<u32, trit_core::value::Ternary> {
     let cap = 4096usize;
     let mut out = vec![0u8; cap];
     let status = unsafe { tt_rt_snapshot(handle, out.as_mut_ptr(), cap) };

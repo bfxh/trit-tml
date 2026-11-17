@@ -6,7 +6,7 @@
 //! - 它**从不持有** Player / NPC / Tile 等 Unity/tModLoader 对象；
 //! - 所有真实状态修改由 C# 在游戏主线程提交。
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::Arc;
 
 use serde::Deserialize;
@@ -278,7 +278,7 @@ pub struct TritRuntime {
     log: TxnLog,
     txns: TxnTable,
     /// 世界投影：车道键 → 三进制值。
-    world: BTreeMap<u32, Ternary>,
+    world: HashMap<u32, Ternary>,
     snapshots: BTreeMap<u64, Snapshot>,
     next_snapshot_id: u64,
     prng: DeterministicPrng,
@@ -302,7 +302,7 @@ impl TritRuntime {
         let pool = Arc::new(JobPool::new(config.parallel, config.gpu));
         // 只有显式配置了 takeover 才创建 fork。保持 Default/桌面/L0 全部零开销。
         let takeover_fork = config.takeover.as_ref().map(|tc| {
-            crate::takeover::WorldProjectionFork::fork_from(&BTreeMap::new(), tc.clone())
+            crate::takeover::WorldProjectionFork::fork_from(&HashMap::new(), tc.clone())
         });
         Self {
             router: EventRouter::new(config.max_subscribers),
@@ -311,7 +311,7 @@ impl TritRuntime {
             config,
             tick: 0,
             log: TxnLog::new(),
-            world: BTreeMap::new(),
+            world: HashMap::new(),
             snapshots: BTreeMap::new(),
             next_snapshot_id: 0,
             prng: DeterministicPrng::new(0),
@@ -333,7 +333,7 @@ impl TritRuntime {
     }
 
     /// 世界投影（只读视图）。
-    pub fn world(&self) -> &BTreeMap<u32, Ternary> {
+    pub fn world(&self) -> &HashMap<u32, Ternary> {
         &self.world
     }
 
@@ -445,7 +445,7 @@ impl TritRuntime {
     /// **`router`（订阅关系）**——订阅属于"模组装载期"，跨存档依然有效；
     /// 清掉它会让调用方手里的 sub id 全部失效，派发静默停止，比多占几 KB 糟得多。
     pub fn reset_session(&mut self) {
-        self.world = BTreeMap::new();
+        self.world = HashMap::new();
         self.snapshots = BTreeMap::new();
         self.next_snapshot_id = 0;
         // 换实例而不是 clear()：SoA 的 Vec 容量会随实例一起归还给分配器，

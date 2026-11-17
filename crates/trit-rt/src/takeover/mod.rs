@@ -10,7 +10,7 @@
 //!
 //! Phase 1 只做**历史外推**预测（L1），不跑原版等价逻辑（那是 L2 trit-engine 的事）。
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use trit_core::value::Ternary;
 
@@ -109,7 +109,7 @@ impl PartialEq for TakeoverConfig {
 #[derive(Clone, Debug)]
 pub struct WorldProjectionFork {
     /// 世界投影（fork 独立副本，不影响主内核）。
-    snapshot: BTreeMap<u32, Ternary>,
+    snapshot: HashMap<u32, Ternary>,
 
     /// 每个键的历史窗口：true = 内核预测和原版一致，false = 不一致。
     /// 长度上限 = `confidence_window`。
@@ -129,7 +129,7 @@ impl WorldProjectionFork {
     /// 从主内核的世界投影创建 fork。
     ///
     /// `snapshot` 可以来自 `Runtime.world().clone()` 或任意 `BTreeMap<u32, Ternary>`。
-    pub fn fork_from(snapshot: &BTreeMap<u32, Ternary>, config: TakeoverConfig) -> Self {
+    pub fn fork_from(snapshot: &HashMap<u32, Ternary>, config: TakeoverConfig) -> Self {
         let keys: BTreeSet<u32> = snapshot.keys().copied().collect();
         Self {
             snapshot: snapshot.clone(),
@@ -142,7 +142,7 @@ impl WorldProjectionFork {
 
     /// 从主内核世界投影刷新 fork 的世界值。
     /// 不重置历史 —— 置信度是长期跟踪，刷新世界值是每次 tick 都要做的。
-    pub fn refresh_world(&mut self, snapshot: &BTreeMap<u32, Ternary>) {
+    pub fn refresh_world(&mut self, snapshot: &HashMap<u32, Ternary>) {
         self.snapshot = snapshot.clone();
         self.keys = snapshot.keys().copied().collect();
     }

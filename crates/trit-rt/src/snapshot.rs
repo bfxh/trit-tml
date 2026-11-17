@@ -8,7 +8,7 @@
 //! ```
 //! 键与值分开存放：键是稀疏 u32，值走 1.6 bit/trit 的密集张量投影。
 
-use std::collections::BTreeMap;
+use std::collections::HashMap;
 
 use trit_core::value::Ternary;
 
@@ -37,7 +37,7 @@ pub struct Snapshot {
 
 impl Snapshot {
     /// 解码出世界投影（拷贝一份 `BTreeMap`；只在 diff / 回滚时调用）。
-    pub fn world(&self) -> Result<BTreeMap<u32, Ternary>, RtError> {
+    pub fn world(&self) -> Result<HashMap<u32, Ternary>, RtError> {
         let (_, _, world) = decode_world(&self.bytes)?;
         Ok(world)
     }
@@ -55,23 +55,26 @@ pub struct DiffEntry {
 }
 
 /// 把世界投影编码为字节。
-pub fn encode_world(world: &BTreeMap<u32, Ternary>, tick: u64, log_seq: u64) -> Vec<u8> {
+pub fn encode_world(world: &HashMap<u32, Ternary>, tick: u64, log_seq: u64) -> Vec<u8> {
     let mut writer = Writer::new();
     writer.u8(SNAPSHOT_VERSION);
     writer.u64(tick);
     writer.u64(log_seq);
     writer.u32(world.len() as u32);
-    for key in world.keys() {
+    // HashMap 无序：先排序再写，保证快照字节与 BTreeMap 时代**逐字节一致**。
+    // 快照每 300 tick 一次，这次排序摊薄后可以忽略（约 0.07 ms/tick）。
+    let mut keys: Vec<u32> = world.keys().copied().collect();
+    keys.sort_unstable();
+    for key in &keys {
         writer.u32(*key);
     }
-    // 直接从 world.values() 迭代器打包，省掉中间 Vec<Ternary> 分配。
-    let count = world.len();
-    writer.trits_iter(count, world.values().copied());
+    let count = keys.len();
+    writer.trits_iter(count, keys.iter().map(|k| world[k]));
     writer.into_vec()
 }
 
 /// 从字节还原世界投影；格式不符即报错（不猜）。
-pub fn decode_world(bytes: &[u8]) -> Result<(u64, u64, BTreeMap<u32, Ternary>), RtError> {
+pub fn decode_world(bytes: &[u8]) -> Result<(u64, u64, HashMap<u32, Ternary>), RtError> {
     let mut reader = Reader::new(bytes);
     let version = reader.u8()?;
     if version != SNAPSHOT_VERSION {
@@ -99,8 +102,8 @@ pub fn decode_world(bytes: &[u8]) -> Result<(u64, u64, BTreeMap<u32, Ternary>), 
 
 /// 差分两个世界投影，返回发生变化的车道（按键升序）。
 pub fn diff_worlds(
-    before: &BTreeMap<u32, Ternary>,
-    after: &BTreeMap<u32, Ternary>,
+    before: &HashMap<u32, Ternary>,
+    after: &HashMap<u32, Ternary>,
 ) -> Vec<DiffEntry> {
     let mut entries = Vec::new();
     for (key, new) in after {
@@ -159,7 +162,7 @@ pub fn decode_diff(bytes: &[u8]) -> Result<Vec<DiffEntry>, RtError> {
 mod tests {
     use super::*;
 
-    fn world(pairs: &[(u32, Ternary)]) -> BTreeMap<u32, Ternary> {
+    fn world(pairs: &[(u32, Ternary)]) -> HashMap<u32, Ternary> {
         pairs.iter().copied().collect()
     }
 
@@ -180,7 +183,7 @@ mod tests {
 
     #[test]
     fn empty_world_round_trips() {
-        let bytes = encode_world(&BTreeMap::new(), 0, 0);
+        let bytes = encode_world(&HashMap::new(), 0, 0);
         let (_, _, decoded) = decode_world(&bytes).unwrap();
         assert!(decoded.is_empty());
     }
@@ -323,7 +326,7 @@ mod tests {
 
     #[test]
     fn diff_handles_unknown_default_before() {
-        let before: BTreeMap<u32, Ternary> = BTreeMap::new();
+        let before: HashMap<u32, Ternary> = HashMap::new();
         let after = world(&[(5, Ternary::True)]);
         let entries = diff_worlds(&before, &after);
         assert_eq!(
