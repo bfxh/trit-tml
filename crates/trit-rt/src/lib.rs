@@ -29,6 +29,7 @@ pub mod budget;
 pub mod error;
 pub mod ffi;
 pub mod gpu;
+pub mod plane;
 pub mod pool;
 pub mod prng;
 pub mod router;
