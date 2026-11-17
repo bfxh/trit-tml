@@ -596,9 +596,8 @@ impl TritRuntime {
             self.stats.intents_applied += applied as u64;
             return Ok(Vec::new());
         }
-        for intent in intents {
-            self.txns.push_intent(txn_id, intent)?;
-        }
+        // 一次查找 + 一次批量拷贝，替代逐条 push_intent（那样要对事务表查 20 万次）。
+        self.txns.push_intents_batch(txn_id, &intents)?;
         Ok(Vec::new())
     }
 

@@ -272,6 +272,23 @@ impl TxnTable {
         Ok(())
     }
 
+    /// 批量追加意图——**一次事务表查找**处理整批。
+    ///
+    /// 逐条调用 `push_intent` 时，每 tick 20 万条意图就要对 `txns` 做 20 万次
+    /// `BTreeMap` 查找（同一个 `txn_id` 查 20 万遍），是 `TXN_SUBMIT_BATCH` 的
+    /// 实测最大单点。这里把查找和状态检查各做一次，其余走 `extend_from_slice`。
+    pub fn push_intents_batch(&mut self, txn_id: u64, intents: &[Intent]) -> Result<(), RtError> {
+        let txn = self
+            .txns
+            .get_mut(&txn_id)
+            .ok_or(RtError::TxnNotFound(txn_id))?;
+        if txn.state != TxnState::Open {
+            return Err(RtError::TxnState(format!("事务 {txn_id} 已关闭")));
+        }
+        txn.intents.extend_from_slice(intents);
+        Ok(())
+    }
+
     /// 复制一个未关闭事务的意图（提交前预仲裁用；失败时事务保持打开）。
     pub fn clone_intents(&self, txn_id: u64) -> Result<Vec<Intent>, RtError> {
         let txn = self.open(txn_id)?;
