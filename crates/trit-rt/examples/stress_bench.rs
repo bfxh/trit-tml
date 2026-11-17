@@ -64,7 +64,13 @@ mod mem {
 }
 
 fn lane_key(kind: u32, slot: u32, field: u32) -> u32 {
-    (kind << 28) | (slot << 12) | field
+    // kind 4 位 | slot 20 位 | field 8 位。
+    //
+    // 旧布局是 (kind << 28) | (slot << 12) | field，slot 只有 16 位可用：
+    // 十万 NPC 时 slot 的 bit16 会落到 kind 的 bit28 上，slot 与 slot ^ 0x10000
+    // 生成同一个键——名义 530020 车道实际只有 357700 个唯一键（丢 32.5%）。
+    // 放宽到 20 位（104 万实体）后不再碰撞。
+    (kind << 28) | (slot << 8) | field
 }
 
 /// 每个 NPC 5 个字段（生命/增益位/状态时长/速度/朝向），每个弹幕 3 个，每个玩家 5 个。
@@ -149,8 +155,12 @@ fn main() {
     for tick in 0..ticks {
         // 键按升序连续取（与 `WorldBridge` 的采样顺序一致：槽位与字段都递增），
         // 这样量到的才是真实热路径，而不是「乱序键」这条异常路径。
+        //
+        // 起点用大素数步长，保证 600 tick 能扫过整个车道空间：原来的步长 31 时
+        // 十万 NPC 只覆盖到 lanes[0..218569]，world 只驻留 21.9 万条而不是 53 万，
+        // 量到的「十万 NPC」其实是「两万多个 NPC 的车道全铺 + 其余没进过世界」。
         let span = lanes.len() - changes;
-        let start = (tick * 31) % span.max(1);
+        let start = (tick * 7919) % span.max(1);
         let slice = &lanes[start..start + changes];
 
         if one_step {

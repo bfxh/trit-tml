@@ -101,9 +101,14 @@ mod mem {
     }
 }
 
-/// `LaneMap.Key` 的 Rust 同构：种类 4 位 | 槽位 16 位 | 字段 12 位。
+/// 车道键编码（与 `stress_bench` 同步）：种类 4 位 | 槽位 20 位 | 字段 8 位。
+///
+/// 生产侧的真实编码在 `mod/TritRuntimeMod/src/LaneMap.cs`，那里槽位仍卡 16 位
+/// （> 65535 直接抛异常）；本基准只需要生成不碰撞的键，所以位域更宽。
 fn lane_key(kind: u32, slot: u32, field: u32) -> u32 {
-    (kind << 28) | (slot << 12) | field
+    // kind 4 位 | slot 20 位 | field 8 位（与 stress_bench 同步：旧布局的 16 位
+    // 槽位在十万 NPC 时撞键，名义 53 万车道实际只有 35.77 万）。
+    (kind << 28) | (slot << 8) | field
 }
 
 /// 世界投影的车道集合：贴合模组的采样范围（NPC 200 / 弹幕 1000 / 玩家 255）。

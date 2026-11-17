@@ -31,7 +31,9 @@ use std::time::Instant;
 use trit_core::value::Ternary;
 
 fn lane_key(kind: u32, slot: u32, field: u32) -> u32 {
-    (kind << 28) | (slot << 12) | field
+    // kind 4 位 | slot 20 位 | field 8 位（与 stress_bench 同步：旧布局的 16 位
+    // 槽位在十万 NPC 时撞键，名义 53 万车道实际只有 35.77 万）。
+    (kind << 28) | (slot << 8) | field
 }
 
 /// 每个 NPC 5 个字段，每个弹幕 3 个（与 `stress_bench` 一致）。
