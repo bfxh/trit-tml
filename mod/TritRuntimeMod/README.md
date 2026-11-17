@@ -153,10 +153,13 @@ if (TritApi.TryPollJob(job, out JobResult? r))
 
 ## 车道键编码（ABI）
 
-一个 `uint`：`[31..28] 种类 | [27..12] 槽位 | [11..0] 字段`
+一个 `uint`：`[31..28] 种类 | [27..8] 槽位 | [7..0] 字段`（`LayoutVersion = 2`）
 
 - 种类：`1` NPC、`2` Projectile、`3` Player、`0xF` 保留给自检探针
-- 字段：`0x001` life、`0x002` lifeMax、`0x003` active、`0x004` mana、
+- 槽位：**20 位**，`0..1048575`。v1 只有 16 位，实体数超过 65,536 时 `slot` 的
+  bit16 会压到种类的 bit28 上造成撞键（十万 NPC 时名义 53 万车道实际只剩 35.77 万），
+  v2 放宽到 20 位。改动位域时 `LaneMap` 的静态自检会在类型初始化时抛错。
+- 字段：**8 位**，`0x001` life、`0x002` lifeMax、`0x003` active、`0x004` mana、
   `0x005/0x006` position.X/Y、`0x007/0x008` velocity.X/Y、`0x009` direction
 
 三值的语义是**增量方向**，不是绝对值：`-1` 减少、`0` 不变/不驱动、`+1` 增加。
