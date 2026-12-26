@@ -17,9 +17,9 @@ env:
   RUST_BACKTRACE: 1
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
-  # MSRV：workspace rust-version = 1.88。写死版本而不是 stable，
+  # MSRV：workspace rust-version = 1.101（2026-12-27 随主库抬升）。写死版本而不是 stable，
   # 保证"最低支持版本"这件事真的被持续验证，而不是随工具链升级悄悄漂移。
-  MSRV: "1.88.0"
+  MSRV: "1.101.0"
 
 jobs:
   # ────────────────────────────────────────────────────────────────────────
@@ -126,7 +126,7 @@ jobs:
   #    避免"依赖自动升级后其实需要更高版本"被悄悄放过。
   # ────────────────────────────────────────────────────────────────────────
   msrv:
-    name: MSRV (1.88)
+    name: MSRV (1.101)
     runs-on: ubuntu-latest
     outputs:
       rust: ${{ steps.ver.outputs.value }}
