@@ -1,18 +1,21 @@
-# trit-tml
+# trit-tml · tModLoader 的 Rust 计算模块
 
 [![ci](https://github.com/bfxh/trit-tml/actions/workflows/ci.yml/badge.svg)](https://github.com/bfxh/trit-tml/actions/workflows/ci.yml)
 
-**tModLoader 的旁路三进制运行时改善层** — 不替换 C#/CLR/Unity 主循环，只把其中"可判定、可回退、可差分"的那层内核旁路接出来。
+这个项目给模组开发者提供任务调度、快照和数据编码能力。游戏对象仍由 tModLoader 的 C# 代码管理，Rust 接收的是计算需要的数据。要把结果写回游戏，仍由主线程提交。
 
-> A bypass ternary runtime layer for tModLoader. The vanilla C#/Unity main loop stays authoritative;
-> a Rust ternary kernel takes over scheduling, transactions, snapshots and codec — with capability
-> negotiation, per-request shadow diffing and automatic fallback. Other mods keep seeing the original
-> C# API, so compatibility can't explode.
+[快速开始](#快速开始) · [项目结构](#仓库结构) · [三值的含义](#三进制语义)
+
+## 一次请求怎样处理
+
+1. **确认能力**：加载时检查原生库和接口版本。不能加载或版本不匹配时，使用托管实现。
+2. **比较结果**：开启对照检查后，同一请求分别交给两套实现，比较输出是否一致。
+3. **选择计算设备**：只有启用了 `gpu` 功能的构建才提供 GPU 路径。设备对照失败时退回 CPU。设备选择和原生库能否加载是两个独立问题。
 
 ```
 其他模组 ──原样调用──> tModLoader C# API
                           │
-                          ├──────────────> (不变) 原 C#/Unity 运行时继续跑
+                          ├──────────────> (不变) 原 C# 运行时继续跑
                           │
                           └──> Terraria.On_* 钩子（只观测）
                                     │
@@ -25,7 +28,7 @@
                           事件路由 · 事务日志 · 快照/差分 · 确定性 PRNG · 序列化
 ```
 
-Rust **从不持有** `Player`/`NPC`/`Tile` 这类 Unity/tModLoader 对象。跨边界只有 `uint` 车道键、三值增量、
+Rust **从不持有** `Player`/`NPC`/`Tile` 这类 tModLoader 对象。跨边界只有 `uint` 车道键、三值增量、
 句柄和错误码；所有游戏状态读写都在 C# 主线程。
 
 ## v2 能力：并行任务池 · 扫描算子 · GPU 可选 · 全局预算
@@ -379,7 +382,7 @@ Free 了也不会改善，只会引入悬垂函数指针的风险。剩下的是
 
 ## 不做什么
 
-- 不替换 tModLoader 的 C#/CLR/Unity 主循环。
+- 不替换 tModLoader 的 C#/CLR 主循环。
 - 不修改 `third_party/trit`（子模块，只调用）。
 - 不在当前阶段改变任何游戏行为（只观测、只记录、不提交回写）。
 - 不为了"性能"跳过 orig —— 每个钩子都恰好调用一次 `orig`。
